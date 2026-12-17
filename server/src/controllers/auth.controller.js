@@ -55,13 +55,19 @@ export const register = async (req, res) => {
       user,
     });
 
-  } catch (error) {
-    console.error('Registration error:', error);
-
-    return res.status(500).json({
-      message: 'Server error.',
+  } catch (err) {
+  if (err.code === 'P2002') {
+    return res.status(409).json({
+      message: 'Email is already registered.',
     });
   }
+
+  console.error(err);
+
+  res.status(500).json({
+    message: 'Server error.',
+  });
+}
 };
 
 
@@ -86,6 +92,8 @@ export const login = async (req, res) => {
       return res.status(401).json({
         message: 'Invalid email or password.',
       });
+
+      
     }
 
     // Compare entered password with stored hashed password
