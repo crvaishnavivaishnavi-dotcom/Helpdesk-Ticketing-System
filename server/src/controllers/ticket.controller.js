@@ -1,0 +1,276 @@
+import prisma from '../config/prisma.js';
+import { parseId, isText, canAccess } from '../utils/helpers.js';
+
+const STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+
+const ticketInclude = {
+  createdBy: { select: { id: true, name: true, email: true } },
+  assignedTo: { select: { id: true, name: true, email: true } },
+  category: true,
+};
+
+export const createTicket = async (req, res) => {
+  try {
+    const { title, description, priority, categoryId } = req.body;
+
+    if (!isText(title) || !isText(description) || !parseId(categoryId)) {
+      return res.status(400).json({ message: 'Title, description and categoryId are required.' });
+    }
+    if (title.length > 200) {
+      return res.status(400).json({ message: 'Title must be 200 characters or fewer.' });
+    }
+    if (priority && !PRIORITIES.includes(priority)) {
+      return res.status(400).json({ message: `Priority must be one of: ${PRIORITIES.join(', ')}` });
+    }
+
+    const category = await prisma.category.findUnique({ where: { id: Number(categoryId) } });
+    if (!category) {
+      return res.status(400).json({ message: 'Category does not exist.' });
+    }
+
+    const ticket = await prisma.ticket.create({
+      data: {
+        title: title.trim(),
+        description: description.trim(),
+        priority: priority || 'MEDIUM',
+        categoryId: category.id,
+        createdById: req.user.id,
+      },
+      include: ticketInclude,
+    });
+
+    res.status(201).json(ticket);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+export const getTickets = async (req, res) => {
+  try {
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
+    const { status, priority, categoryId, search, assignedTo } = req.query;
+
+    if (status && !STATUSES.includes(status)) {
+      return res.status(400).json({ message: `Status must be one of: ${STATUSES.join(', ')}` });
+    }
+    if (priority && !PRIORITIES.includes(priority)) {
+      return res.status(400).json({ message: `Priority must be one of: ${PRIORITIES.join(', ')}` });
+    }
+
+    const where = {};
+
+    // Employees only ever see their own tickets
+    if (req.user.role === 'EMPLOYEE') where.createdById = req.user.id;
+
+    if (status) where.status = status;
+    if (priority) where.priority = priority;
+    if (parseId(categoryId)) where.categoryId = Number(categoryId);
+
+    if (assignedTo === 'me') where.assignedToId = req.user.id;
+    else if (assignedTo === 'unassigned') where.assignedToId = null;
+
+    // MySQL text search is case-insensitive by default
+    if (isText(search)) {
+      where.OR = [
+        { title: { contains: search.trim() } },
+        { description: { contains: search.trim() } },
+      ];
+    }
+
+    const [tickets, total] = await prisma.$transaction([
+      prisma.ticket.findMany({
+        where,
+        include: ticketInclude,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.ticket.count({ where }),
+    ]);
+
+    res.json({
+      data: tickets,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+export const getTicketById = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
+
+    const ticket = await prisma.ticket.findUnique({
+      where: { id },
+      include: {
+        ...ticketInclude,
+        comments: {
+          include: { user: { select: { id: true, name: true, role: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+    if (!canAccess(req.user, ticket)) {
+      return res.status(403).json({ message: 'You cannot view this ticket.' });
+    }
+
+    res.json(ticket);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+export const updateTicket = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
+
+    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+    if (!canAccess(req.user, ticket)) {
+      return res.status(403).json({ message: 'You cannot edit this ticket.' });
+    }
+    if (req.user.role === 'EMPLOYEE' && ticket.status !== 'OPEN') {
+      return res.status(403).json({ message: 'You can only edit tickets that are still open.' });
+    }
+
+    const { title, description, priority, categoryId } = req.body;
+    const data = {};
+
+    if (title !== undefined) {
+      if (!isText(title) || title.length > 200) {
+        return res.status(400).json({ message: 'Title must be 1 to 200 characters.' });
+      }
+      data.title = title.trim();
+    }
+    if (description !== undefined) {
+      if (!isText(description)) {
+        return res.status(400).json({ message: 'Description cannot be empty.' });
+      }
+      data.description = description.trim();
+    }
+    if (priority !== undefined) {
+      if (!PRIORITIES.includes(priority)) {
+        return res.status(400).json({ message: `Priority must be one of: ${PRIORITIES.join(', ')}` });
+      }
+      data.priority = priority;
+    }
+    if (categoryId !== undefined) {
+      const category = parseId(categoryId)
+        ? await prisma.category.findUnique({ where: { id: Number(categoryId) } })
+        : null;
+      if (!category) return res.status(400).json({ message: 'Category does not exist.' });
+      data.categoryId = category.id;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ message: 'No valid fields to update.' });
+    }
+
+    const updated = await prisma.ticket.update({ where: { id }, data, include: ticketInclude });
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+export const updateStatus = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
+
+    const { status } = req.body;
+    if (!STATUSES.includes(status)) {
+      return res.status(400).json({ message: `Status must be one of: ${STATUSES.join(', ')}` });
+    }
+
+    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+
+    if (req.user.role === 'EMPLOYEE') {
+      if (ticket.createdById !== req.user.id) {
+        return res.status(403).json({ message: 'You cannot change this ticket.' });
+      }
+      if (status !== 'CLOSED') {
+        return res.status(403).json({ message: 'Employees can only close their own tickets.' });
+      }
+    }
+
+    const updated = await prisma.ticket.update({
+      where: { id },
+      data: { status },
+      include: ticketInclude,
+    });
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+export const assignTicket = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
+
+    const { assignedToId } = req.body;
+    if (assignedToId === undefined) {
+      return res.status(400).json({ message: 'assignedToId is required (use null to unassign).' });
+    }
+
+    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+
+    let targetId = null;
+    if (assignedToId !== null) {
+      targetId = parseId(assignedToId);
+      if (!targetId) return res.status(400).json({ message: 'Invalid assignedToId.' });
+
+      const target = await prisma.user.findUnique({ where: { id: targetId } });
+      if (!target || target.role === 'EMPLOYEE') {
+        return res.status(400).json({ message: 'Tickets can only be assigned to an agent or admin.' });
+      }
+    }
+
+    // Agents can only assign tickets to themselves. Only admins can reassign or unassign.
+    if (req.user.role === 'AGENT' && targetId !== req.user.id) {
+      return res.status(403).json({ message: 'Agents can only assign tickets to themselves.' });
+    }
+
+    const updated = await prisma.ticket.update({
+      where: { id },
+      data: { assignedToId: targetId },
+      include: ticketInclude,
+    });
+    res.json(updated);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
+
+export const deleteTicket = async (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
+
+    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+
+    await prisma.ticket.delete({ where: { id } }); // its comments are deleted too (cascade)
+    res.json({ message: 'Ticket deleted.' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error.' });
+  }
+};
