@@ -7,7 +7,10 @@ import swaggerSpec from './src/config/swagger.js';
 import authRoutes from './src/routes/auth.routes.js';
 
 import ticketRoutes from './src/routes/ticket.routes.js';
+
 import lookupRoutes from './src/routes/lookup.routes.js';
+
+import adminRoutes from './src/routes/admin.routes.js';
 
 dotenv.config();
 
@@ -33,6 +36,8 @@ app.use('/api/auth', authRoutes);
 
 app.use('/api/tickets', ticketRoutes);
 app.use('/api', lookupRoutes);
+
+app.use('/api/admin', adminRoutes);
 
 // Start server
 const PORT = process.env.PORT || 5000;

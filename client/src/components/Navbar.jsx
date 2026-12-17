@@ -1,5 +1,7 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+
+const linkClass = ({ isActive }) => (isActive ? 'active' : '');
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -12,7 +14,16 @@ export default function Navbar() {
 
   return (
     <nav className="navbar">
-      <Link to="/tickets" className="brand">Helpdesk</Link>
+      <div className="nav-left">
+        <Link to="/tickets" className="brand">Helpdesk</Link>
+        {user && <NavLink to="/tickets" className={linkClass}>Tickets</NavLink>}
+        {user?.role === 'ADMIN' && (
+          <>
+            <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
+            <NavLink to="/admin/users" className={linkClass}>Users</NavLink>
+          </>
+        )}
+      </div>
       <div className="nav-right">
         {user ? (
           <>

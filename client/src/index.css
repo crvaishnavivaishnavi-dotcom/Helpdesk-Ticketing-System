@@ -86,3 +86,30 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 10px;
   font-size: 0.9rem;
 }
+
+
+/* ---------- Navbar additions ---------- */
+.nav-left { display: flex; align-items: center; }
+.navbar a.active { border-bottom: 2px solid #fff; padding-bottom: 2px; }
+
+/* ---------- Dashboard ---------- */
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+.stat-card { padding: 18px 20px; margin-bottom: 0; }
+.stat-value { font-size: 2rem; font-weight: 700; color: #1e3a8a; }
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+/* ---------- Users page ---------- */
+.role-select { width: auto; padding: 6px 10px; }
+.notice {
+  background: #d1fae5;
+  color: #065f46;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 800px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .charts-grid { grid-template-columns: 1fr; }
+}

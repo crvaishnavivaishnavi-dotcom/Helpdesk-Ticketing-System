@@ -7,11 +7,23 @@ import Tickets from './pages/Tickets';
 import NewTicket from './pages/NewTicket';
 import TicketDetail from './pages/TicketDetail';
 
+import Dashboard from './pages/Dashboard';
+import Users from './pages/Users';
+
 export default function App() {
   return (
     <>
       <Navbar />
       <Routes>
+
+        <Route
+  path="/dashboard"
+  element={<ProtectedRoute roles={['ADMIN']}><Dashboard /></ProtectedRoute>}
+/>
+<Route
+  path="/admin/users"
+  element={<ProtectedRoute roles={['ADMIN']}><Users /></ProtectedRoute>}
+/>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/tickets" element={<ProtectedRoute><Tickets /></ProtectedRoute>} />
