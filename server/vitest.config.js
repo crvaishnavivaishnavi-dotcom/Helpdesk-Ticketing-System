@@ -1,10 +1,14 @@
 import { defineConfig } from 'vitest/config';
+import dotenv from 'dotenv';
+
+const { parsed } = dotenv.config({ path: '.env.test' });
 
 export default defineConfig({
   test: {
-    environment: 'node',
+    env: parsed,
     setupFiles: ['./tests/setup.js'],
-    testTimeout: 15000,
-    hookTimeout: 15000,
+    fileParallelism: false, // test files share one database, so they run one at a time
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
 });

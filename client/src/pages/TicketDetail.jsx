@@ -46,7 +46,7 @@ export default function TicketDetail() {
     }
   }, [isAdmin]);
 
-  // Runs an API call, shows any error, and refreshes the ticket on success
+  // Runs an API call, shows any error, and refreshes the ticket either way
   const act = async (request) => {
     setActionError('');
     try {
@@ -55,11 +55,17 @@ export default function TicketDetail() {
       return true;
     } catch (err) {
       setActionError(err.response?.data?.message || 'Something went wrong.');
+      await loadTicket();
       return false;
     }
   };
 
-  const changeStatus = (status) => act(() => api.patch(`/tickets/${id}/status`, { status }));
+  const changeStatus = (status) => {
+    if (status === 'CLOSED' && !window.confirm('Close this ticket? A closed ticket can no longer be changed.')) {
+      return;
+    }
+    act(() => api.patch(`/tickets/${id}/status`, { status }));
+  };
   const assignTo = (assignedToId) => act(() => api.patch(`/tickets/${id}/assign`, { assignedToId }));
 
   const postComment = async (e) => {
@@ -90,7 +96,7 @@ export default function TicketDetail() {
   };
 
   const deleteTicket = async () => {
-    if (!window.confirm('Delete this ticket permanently?')) return;
+    if (!window.confirm('Delete this ticket permanently? This cannot be undone.')) return;
     setActionError('');
     try {
       await api.delete(`/tickets/${id}`);
@@ -111,16 +117,26 @@ export default function TicketDetail() {
   if (!ticket) return <p className="center-text">Loading...</p>;
 
   const isOwner = ticket.createdById === user.id;
-  const canEdit = isStaff || (isOwner && ticket.status === 'OPEN');
-  const canEmployeeClose = !isStaff && isOwner && ticket.status !== 'CLOSED';
   const isClosed = ticket.status === 'CLOSED';
+  const isAssigned = ticket.assignedToId !== null;
+
+  // These mirror the rules the server enforces
+  const canEdit = !isClosed && (isStaff || (isOwner && ticket.status === 'OPEN'));
+  const canChangeStatus = isStaff && !isClosed;
+  const canAssignSelf = user.role === 'AGENT' && !isAssigned && !isClosed;
+  const canAssignAny = isAdmin && !isAssigned && !isClosed;
+  const canDelete = isAdmin || (user.role === 'EMPLOYEE' && isOwner && !isClosed);
+  const hasActions = canEdit || canChangeStatus || canAssignSelf || canAssignAny || canDelete;
 
   return (
     <div className="container narrow">
       <Link to="/tickets" className="back-link">← Back to tickets</Link>
       {actionError && <div className="alert">{actionError}</div>}
+      {isClosed && (
+        <div className="closed-banner">This ticket is closed. You can view it, but it can no longer be changed.</div>
+      )}
 
-      <div className="card padded">
+      <div className={`card padded ticket-head prio-${ticket.priority}`}>
         {editing ? (
           <form onSubmit={saveEdit}>
             <label>Title</label>
@@ -184,7 +200,7 @@ export default function TicketDetail() {
         )}
       </div>
 
-      {!editing && (
+      {!editing && hasActions && (
         <div className="card padded">
           <h3>Actions</h3>
           <div className="actions">
@@ -192,11 +208,7 @@ export default function TicketDetail() {
               <button className="btn btn-secondary btn-auto" onClick={startEdit}>Edit ticket</button>
             )}
 
-            {canEmployeeClose && (
-              <button className="btn btn-auto" onClick={() => changeStatus('CLOSED')}>Close ticket</button>
-            )}
-
-            {isStaff && (
+            {canChangeStatus && (
               <div className="inline-field">
                 <label>Status</label>
                 <select value={ticket.status} onChange={(e) => changeStatus(e.target.value)}>
@@ -205,18 +217,24 @@ export default function TicketDetail() {
               </div>
             )}
 
-            {user.role === 'AGENT' && ticket.assignedToId !== user.id && (
+            {canAssignSelf && (
               <button className="btn btn-auto" onClick={() => assignTo(user.id)}>Assign to me</button>
             )}
 
-            {isAdmin && (
+            {canAssignAny && (
               <div className="inline-field">
                 <label>Assign to</label>
                 <select
-                  value={ticket.assignedToId ?? ''}
-                  onChange={(e) => assignTo(e.target.value === '' ? null : Number(e.target.value))}
+                  value=""
+                  onChange={(e) => {
+                    const target = assignees.find((a) => a.id === Number(e.target.value));
+                    if (!target) return;
+                    if (window.confirm(`Assign this ticket to ${target.name}? This cannot be changed later.`)) {
+                      assignTo(target.id);
+                    }
+                  }}
                 >
-                  <option value="">Unassigned</option>
+                  <option value="">Choose an agent or admin</option>
                   {assignees.map((a) => (
                     <option key={a.id} value={a.id}>{a.name} ({a.role})</option>
                   ))}
@@ -224,10 +242,13 @@ export default function TicketDetail() {
               </div>
             )}
 
-            {isAdmin && (
-              <button className="btn btn-danger btn-auto" onClick={deleteTicket}>Delete</button>
+            {canDelete && (
+              <button className="btn btn-danger btn-auto" onClick={deleteTicket}>Delete ticket</button>
             )}
           </div>
+          {isStaff && isAssigned && !isClosed && (
+            <p className="muted">This ticket is assigned, so the assignment is locked.</p>
+          )}
         </div>
       )}
 

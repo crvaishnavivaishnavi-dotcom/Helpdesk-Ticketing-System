@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
 
 export default function Register() {
   const { user, register } = useAuth();
@@ -32,23 +33,22 @@ export default function Register() {
   };
 
   return (
-    <div className="auth-card">
-      <h2>Create an account</h2>
+    <AuthLayout title="Create your account" subtitle="Raise and track your own support tickets.">
       {error && <div className="alert">{error}</div>}
       <form onSubmit={handleSubmit}>
-        <label>Name</label>
-        <input name="name" value={form.name} onChange={handleChange} required />
-        <label>Email</label>
-        <input name="email" type="email" value={form.email} onChange={handleChange} required />
-        <label>Password</label>
-        <input name="password" type="password" value={form.password} onChange={handleChange} required />
+        <label htmlFor="name">Name</label>
+        <input id="name" name="name" value={form.name} onChange={handleChange} required />
+        <label htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" value={form.email} onChange={handleChange} required />
+        <label htmlFor="password">Password</label>
+        <input id="password" name="password" type="password" value={form.password} onChange={handleChange} required />
         <button className="btn" disabled={submitting}>
-          {submitting ? 'Creating...' : 'Register'}
+          {submitting ? 'Creating...' : 'Create account'}
         </button>
       </form>
-      <p className="muted">
+      <p className="muted switch">
         Already registered? <Link to="/login">Log in</Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

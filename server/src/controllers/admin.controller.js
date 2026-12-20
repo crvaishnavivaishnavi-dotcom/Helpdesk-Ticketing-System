@@ -97,9 +97,12 @@ export const updateUserRole = async (req, res) => {
 
     // A plain employee cannot work on tickets, so release any assigned to them
     const [, updated] = await prisma.$transaction([
-      role === 'EMPLOYEE'
-        ? prisma.ticket.updateMany({ where: { assignedToId: id }, data: { assignedToId: null } })
-        : prisma.ticket.updateMany({ where: { id: -1 }, data: {} }), // no-op
+     role === 'EMPLOYEE'
+  ? prisma.ticket.updateMany({
+      where: { assignedToId: id, status: { not: 'CLOSED' } },
+      data: { assignedToId: null },
+    })
+  : prisma.ticket.updateMany({ where: { id: -1 }, data: {} }), // no-op
       prisma.user.update({
         where: { id },
         data: { role },

@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 const skipRateLimit = (req) => process.env.NODE_ENV === 'test';
 

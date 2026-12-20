@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from '../components/AuthLayout';
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -27,21 +28,20 @@ export default function Login() {
   };
 
   return (
-    <div className="auth-card">
-      <h2>Log in</h2>
+    <AuthLayout title="Welcome back" subtitle="Log in to see your tickets.">
       {error && <div className="alert">{error}</div>}
       <form onSubmit={handleSubmit}>
-        <label>Email</label>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <label>Password</label>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <label htmlFor="email">Email</label>
+        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <label htmlFor="password">Password</label>
+        <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <button className="btn" disabled={submitting}>
           {submitting ? 'Logging in...' : 'Log in'}
         </button>
       </form>
-      <p className="muted">
-        No account? <Link to="/register">Register</Link>
+      <p className="muted switch">
+        No account? <Link to="/register">Create one</Link>
       </p>
-    </div>
+    </AuthLayout>
   );
 }

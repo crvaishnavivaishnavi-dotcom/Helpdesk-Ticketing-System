@@ -77,10 +77,6 @@ router.post(
 );
 
 // Delete ticket (admin only)
-router.delete(
-  '/:id',
-  authorize('ADMIN'),
-  deleteTicket
-);
+router.delete('/:id', deleteTicket);
 
 export default router;

@@ -1,8 +1,11 @@
 import prisma from '../config/prisma.js';
 import { parseId, isText, canAccess } from '../utils/helpers.js';
+import { notifyNewTicket, notifyTicketAssigned } from '../services/mail.js';
 
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+const CLOSED_MESSAGE = 'This ticket is closed and can only be viewed.';
+const LOCKED_MESSAGE = 'This ticket is already assigned. An assignment cannot be changed.';
 
 const ticketInclude = {
   createdBy: { select: { id: true, name: true, email: true } },
@@ -40,6 +43,7 @@ export const createTicket = async (req, res) => {
       include: ticketInclude,
     });
 
+    notifyNewTicket(ticket); // runs in the background and never throws
     res.status(201).json(ticket);
   } catch (err) {
     console.error(err);
@@ -84,7 +88,9 @@ export const getTickets = async (req, res) => {
       prisma.ticket.findMany({
         where,
         include: ticketInclude,
-        orderBy: { createdAt: 'desc' },
+        // MySQL sorts ENUM columns by definition order, which is
+        // OPEN, IN_PROGRESS, RESOLVED, CLOSED in our Prisma schema.
+        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -139,6 +145,9 @@ export const updateTicket = async (req, res) => {
     if (!canAccess(req.user, ticket)) {
       return res.status(403).json({ message: 'You cannot edit this ticket.' });
     }
+    if (ticket.status === 'CLOSED') {
+      return res.status(403).json({ message: CLOSED_MESSAGE });
+    }
     if (req.user.role === 'EMPLOYEE' && ticket.status !== 'OPEN') {
       return res.status(403).json({ message: 'You can only edit tickets that are still open.' });
     }
@@ -189,6 +198,10 @@ export const updateStatus = async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
 
+    if (req.user.role === 'EMPLOYEE') {
+      return res.status(403).json({ message: "Only agents and admins can change a ticket's status." });
+    }
+
     const { status } = req.body;
     if (!STATUSES.includes(status)) {
       return res.status(400).json({ message: `Status must be one of: ${STATUSES.join(', ')}` });
@@ -196,14 +209,8 @@ export const updateStatus = async (req, res) => {
 
     const ticket = await prisma.ticket.findUnique({ where: { id } });
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
-
-    if (req.user.role === 'EMPLOYEE') {
-      if (ticket.createdById !== req.user.id) {
-        return res.status(403).json({ message: 'You cannot change this ticket.' });
-      }
-      if (status !== 'CLOSED') {
-        return res.status(403).json({ message: 'Employees can only close their own tickets.' });
-      }
+    if (ticket.status === 'CLOSED') {
+      return res.status(403).json({ message: CLOSED_MESSAGE });
     }
 
     const updated = await prisma.ticket.update({
@@ -223,35 +230,39 @@ export const assignTicket = async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
 
-    const { assignedToId } = req.body;
-    if (assignedToId === undefined) {
-      return res.status(400).json({ message: 'assignedToId is required (use null to unassign).' });
+    // null is rejected too: an assignment can never be removed
+    const targetId = parseId(req.body.assignedToId);
+    if (!targetId) {
+      return res.status(400).json({ message: 'A valid assignedToId is required. Assignments cannot be removed.' });
     }
 
     const ticket = await prisma.ticket.findUnique({ where: { id } });
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+    if (ticket.status === 'CLOSED') return res.status(403).json({ message: CLOSED_MESSAGE });
+    if (ticket.assignedToId !== null) return res.status(409).json({ message: LOCKED_MESSAGE });
 
-    let targetId = null;
-    if (assignedToId !== null) {
-      targetId = parseId(assignedToId);
-      if (!targetId) return res.status(400).json({ message: 'Invalid assignedToId.' });
-
-      const target = await prisma.user.findUnique({ where: { id: targetId } });
-      if (!target || target.role === 'EMPLOYEE') {
-        return res.status(400).json({ message: 'Tickets can only be assigned to an agent or admin.' });
-      }
+    const target = await prisma.user.findUnique({ where: { id: targetId } });
+    if (!target || target.role === 'EMPLOYEE') {
+      return res.status(400).json({ message: 'Tickets can only be assigned to an agent or admin.' });
     }
 
-    // Agents can only assign tickets to themselves. Only admins can reassign or unassign.
+    // Agents can only assign tickets to themselves
     if (req.user.role === 'AGENT' && targetId !== req.user.id) {
       return res.status(403).json({ message: 'Agents can only assign tickets to themselves.' });
     }
 
-    const updated = await prisma.ticket.update({
-      where: { id },
+    // Atomic claim: if two people assign at the same moment, only the first succeeds
+    const claimed = await prisma.ticket.updateMany({
+      where: { id, assignedToId: null, status: { not: 'CLOSED' } },
       data: { assignedToId: targetId },
-      include: ticketInclude,
     });
+    if (claimed.count === 0) {
+      return res.status(409).json({ message: LOCKED_MESSAGE });
+    }
+
+    const updated = await prisma.ticket.findUnique({ where: { id }, include: ticketInclude });
+
+    notifyTicketAssigned(updated); // email the new assignee in the background
     res.json(updated);
   } catch (err) {
     console.error(err);
@@ -266,6 +277,18 @@ export const deleteTicket = async (req, res) => {
 
     const ticket = await prisma.ticket.findUnique({ where: { id } });
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+
+    if (req.user.role === 'AGENT') {
+      return res.status(403).json({ message: 'Agents cannot delete tickets.' });
+    }
+    if (req.user.role === 'EMPLOYEE') {
+      if (ticket.createdById !== req.user.id) {
+        return res.status(403).json({ message: 'You can only delete your own tickets.' });
+      }
+      if (ticket.status === 'CLOSED') {
+        return res.status(403).json({ message: CLOSED_MESSAGE });
+      }
+    }
 
     await prisma.ticket.delete({ where: { id } }); // its comments are deleted too (cascade)
     res.json({ message: 'Ticket deleted.' });

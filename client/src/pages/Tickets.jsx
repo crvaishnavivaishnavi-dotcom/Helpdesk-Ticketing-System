@@ -4,6 +4,8 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge, PriorityBadge } from '../components/Badges';
 
+
+
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 const PAGE_SIZE = 10;
@@ -21,6 +23,8 @@ export default function Tickets() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const showGroups = !filters.status;
 
   useEffect(() => {
     api.get('/categories').then((res) => setCategories(res.data)).catch(() => {});
@@ -130,25 +134,36 @@ export default function Tickets() {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr><td colSpan={isStaff ? 8 : 7} className="empty">Loading...</td></tr>
-            ) : tickets.length === 0 ? (
-              <tr><td colSpan={isStaff ? 8 : 7} className="empty">No tickets found.</td></tr>
-            ) : (
-              tickets.map((t) => (
-                <tr key={t.id}>
-                  <td>{t.id}</td>
-                  <td><Link to={`/tickets/${t.id}`} className="title-link">{t.title}</Link></td>
-                  <td>{t.category.name}</td>
-                  <td><PriorityBadge priority={t.priority} /></td>
-                  <td><StatusBadge status={t.status} /></td>
-                  {isStaff && <td>{t.createdBy.name}</td>}
-                  <td>{t.assignedTo ? t.assignedTo.name : <span className="muted">Unassigned</span>}</td>
-                  <td>{new Date(t.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
+  {loading ? (
+    <tr><td colSpan={isStaff ? 8 : 7} className="empty">Loading...</td></tr>
+  ) : tickets.length === 0 ? (
+    <tr><td colSpan={isStaff ? 8 : 7} className="empty">No tickets found.</td></tr>
+  ) : (
+    tickets.flatMap((t, i) => {
+      const rows = [];
+      if (showGroups && (i === 0 || tickets[i - 1].status !== t.status)) {
+        rows.push(
+          <tr key={`group-${t.status}-${t.id}`} className="group-row">
+            <td colSpan={isStaff ? 8 : 7}><StatusBadge status={t.status} /></td>
+          </tr>
+        );
+      }
+      rows.push(
+        <tr key={t.id} className={`prio-${t.priority}`}>
+          <td>{t.id}</td>
+          <td><Link to={`/tickets/${t.id}`} className="title-link">{t.title}</Link></td>
+          <td>{t.category.name}</td>
+          <td><PriorityBadge priority={t.priority} /></td>
+          <td><StatusBadge status={t.status} /></td>
+          {isStaff && <td>{t.createdBy.name}</td>}
+          <td>{t.assignedTo ? t.assignedTo.name : <span className="muted">Unassigned</span>}</td>
+          <td>{new Date(t.createdAt).toLocaleDateString()}</td>
+        </tr>
+      );
+      return rows;
+    })
+  )}
+</tbody>
         </table>
       </div>
 

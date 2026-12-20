@@ -6,10 +6,10 @@ import {
 import api from '../api/axios';
 
 const STATUS_COLORS = {
-  OPEN: '#3b82f6', IN_PROGRESS: '#f59e0b', RESOLVED: '#10b981', CLOSED: '#9ca3af',
+  OPEN: '#0e7c86', IN_PROGRESS: '#e0a02b', RESOLVED: '#2e9e6b', CLOSED: '#9aa8b1',
 };
 const PRIORITY_COLORS = {
-  LOW: '#9ca3af', MEDIUM: '#6366f1', HIGH: '#f97316', URGENT: '#ef4444',
+  LOW: '#7d8d97', MEDIUM: '#3e78c9', HIGH: '#e07b24', URGENT: '#c8352f',
 };
 
 const pretty = (rows) => rows.map((r) => ({ ...r, label: r.name.replace('_', ' ') }));
