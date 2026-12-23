@@ -138,13 +138,15 @@ describe('Seeing and protecting rated tickets', () => {
     expect(status.status).toBe(403);
   });
 
-  it('removes the rating when the ticket is deleted', async () => {
+  it('hides the rating from reports while the ticket is in the trash', async () => {
     const ticket = await ticketWith('RESOLVED');
     await rate(ticket.id, { score: 5 });
 
     const res = await api.delete(`/api/tickets/${ticket.id}`).set(bearer(admin));
     expect(res.status).toBe(200);
-    expect(await prisma.rating.count({ where: { ticketId: ticket.id } })).toBe(0);
+
+    const report = await api.get('/api/admin/satisfaction').set(bearer(admin));
+    expect(report.body.total).toBe(0);
   });
 });
 

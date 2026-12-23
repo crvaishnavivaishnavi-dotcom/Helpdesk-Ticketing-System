@@ -8,6 +8,7 @@ import {
   getSatisfaction,
 } from '../controllers/admin.controller.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { getTrash, restoreTicket, purgeTicket } from '../controllers/trash.controller.js';
 
 const router = Router();
 
@@ -108,5 +109,48 @@ router.patch('/settings', updateSettings);
  *       200: { description: Average rating and per-agent averages }
  */
 router.get('/satisfaction', getSatisfaction);
+
+
+/**
+ * @swagger
+ * /api/admin/trash:
+ *   get:
+ *     summary: List tickets in the trash (admin only)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       200: { description: Deleted tickets, newest first }
+ */
+router.get('/trash', getTrash);
+
+/**
+ * @swagger
+ * /api/admin/trash/{id}/restore:
+ *   post:
+ *     summary: Restore a ticket from the trash (admin only)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200: { description: Ticket restored }
+ *       404: { description: Not in the trash }
+ */
+router.post('/trash/:id/restore', restoreTicket);
+
+/**
+ * @swagger
+ * /api/admin/trash/{id}:
+ *   delete:
+ *     summary: Permanently delete a trashed ticket (admin only)
+ *     tags: [Admin]
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: path, name: id, required: true, schema: { type: integer } }
+ *     responses:
+ *       200: { description: Ticket permanently deleted }
+ *       404: { description: Not in the trash }
+ */
+router.delete('/trash/:id', purgeTicket);
 
 export default router;

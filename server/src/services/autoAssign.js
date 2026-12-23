@@ -17,7 +17,9 @@ export async function pickAutoAssignee(creatorId) {
       where: { role: 'AGENT', id: { not: creatorId } },
       select: {
         id: true,
-        _count: { select: { assignedTickets: { where: { status: { in: ACTIVE } } } } },
+        _count: {
+  select: { assignedTickets: { where: { status: { in: ACTIVE }, deletedAt: null } } },
+},
       },
     });
     if (agents.length === 0) return null;

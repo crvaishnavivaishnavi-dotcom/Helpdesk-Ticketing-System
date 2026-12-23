@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -29,19 +30,21 @@ enum Priority {
 }
 
 model User {
-  id              Int       @id @default(autoincrement())
-  name            String
-  email           String    @unique
-  password        String
-  role            Role      @default(EMPLOYEE)
-  createdAt       DateTime  @default(now())
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(EMPLOYEE)
+  createdAt DateTime @default(now())
 
   createdTickets  Ticket[]  @relation("TicketCreator")
   assignedTickets Ticket[]  @relation("TicketAssignee")
   comments        Comment[]
 
-    ratingsGiven    Rating[] @relation("RatingAuthor")
+  ratingsGiven    Rating[] @relation("RatingAuthor")
   ratingsReceived Rating[] @relation("RatingAgent")
+
+  deletedTickets Ticket[] @relation("TicketDeleter")
 }
 
 model Category {
@@ -51,27 +54,32 @@ model Category {
 }
 
 model Ticket {
-  
-  id           Int       @id @default(autoincrement())
-  title        String    @db.VarChar(200)
-  description  String    @db.Text
-  status       Status    @default(OPEN)
-  priority     Priority  @default(MEDIUM)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(200)
+  description String   @db.Text
+  status      Status   @default(OPEN)
+  priority    Priority @default(MEDIUM)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  createdById  Int
-  createdBy    User      @relation("TicketCreator", fields: [createdById], references: [id])
+  createdById Int
+  createdBy   User @relation("TicketCreator", fields: [createdById], references: [id])
 
   assignedToId Int?
-  assignedTo   User?     @relation("TicketAssignee", fields: [assignedToId], references: [id])
+  assignedTo   User? @relation("TicketAssignee", fields: [assignedToId], references: [id])
 
-  categoryId   Int
-  category     Category  @relation(fields: [categoryId], references: [id])
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id])
 
-  comments     Comment[]
+  comments Comment[]
+  rating   Rating?
 
-    rating       Rating?
+  // Soft delete fields
+  deletedAt   DateTime?
+  deletedById Int?
+  deletedBy   User?     @relation("TicketDeleter", fields: [deletedById], references: [id])
+
+  @@index([deletedAt])
 }
 
 model Comment {
@@ -79,11 +87,11 @@ model Comment {
   content   String   @db.Text
   createdAt DateTime @default(now())
 
-  ticketId  Int
-  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId Int
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id])
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
 }
 
 model Setting {
@@ -97,12 +105,12 @@ model Rating {
   comment   String?  @db.Text
   createdAt DateTime @default(now())
 
-  ticketId  Int      @unique
-  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticketId Int    @unique
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
-  userId    Int
-  user      User     @relation("RatingAuthor", fields: [userId], references: [id])
+  userId Int
+  user   User @relation("RatingAuthor", fields: [userId], references: [id])
 
-  agentId   Int?
-  agent     User?    @relation("RatingAgent", fields: [agentId], references: [id])
+  agentId Int?
+  agent   User? @relation("RatingAgent", fields: [agentId], references: [id])
 }

@@ -11,7 +11,7 @@ export const addComment = async (req, res) => {
       return res.status(400).json({ message: 'Comment cannot be empty.' });
     }
 
-    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    const ticket = await prisma.ticket.findFirst({ where: { id: ticketId, deletedAt: null } });
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
     if (!canAccess(req.user, ticket)) {
       return res.status(403).json({ message: 'You cannot comment on this ticket.' });

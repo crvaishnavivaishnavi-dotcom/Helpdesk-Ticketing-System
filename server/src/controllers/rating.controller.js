@@ -6,7 +6,10 @@ export const rateTicket = async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
 
-    const ticket = await prisma.ticket.findUnique({ where: { id }, include: { rating: true } });
+    const ticket = await prisma.ticket.findFirst({
+  where: { id, deletedAt: null },
+  include: { rating: true },
+});
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
 
     if (ticket.createdById !== req.user.id) {

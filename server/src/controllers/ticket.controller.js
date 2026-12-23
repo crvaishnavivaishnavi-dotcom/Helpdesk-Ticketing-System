@@ -14,6 +14,9 @@ const ticketInclude = {
   category: true,
 };
 
+// A ticket that is in the trash behaves as if it does not exist
+const findLive = (id) => prisma.ticket.findFirst({ where: { id, deletedAt: null } });
+
 export const createTicket = async (req, res) => {
   try {
     const { title, description, priority, categoryId } = req.body;
@@ -33,7 +36,7 @@ export const createTicket = async (req, res) => {
       return res.status(400).json({ message: 'Category does not exist.' });
     }
 
-        const created = await prisma.ticket.create({
+    const created = await prisma.ticket.create({
       data: {
         title: title.trim(),
         description: description.trim(),
@@ -77,7 +80,7 @@ export const getTickets = async (req, res) => {
       return res.status(400).json({ message: `Priority must be one of: ${PRIORITIES.join(', ')}` });
     }
 
-    const where = {};
+    const where = { deletedAt: null };
 
     // Employees only ever see their own tickets
     if (req.user.role === 'EMPLOYEE') where.createdById = req.user.id;
@@ -101,8 +104,7 @@ export const getTickets = async (req, res) => {
       prisma.ticket.findMany({
         where,
         include: ticketInclude,
-        // MySQL sorts ENUM columns by definition order, which is
-        // OPEN, IN_PROGRESS, RESOLVED, CLOSED in our Prisma schema.
+        // MySQL sorts ENUM columns by definition order: OPEN, IN_PROGRESS, RESOLVED, CLOSED
         orderBy: [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -125,11 +127,11 @@ export const getTicketById = async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
 
-    const ticket = await prisma.ticket.findUnique({
-      where: { id },
+    const ticket = await prisma.ticket.findFirst({
+      where: { id, deletedAt: null },
       include: {
         ...ticketInclude,
-         rating: { select: { score: true, comment: true, createdAt: true } },
+        rating: { select: { score: true, comment: true, createdAt: true } },
         comments: {
           include: { user: { select: { id: true, name: true, role: true } } },
           orderBy: { createdAt: 'asc' },
@@ -154,7 +156,7 @@ export const updateTicket = async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
 
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    const ticket = await findLive(id);
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
     if (!canAccess(req.user, ticket)) {
       return res.status(403).json({ message: 'You cannot edit this ticket.' });
@@ -221,7 +223,7 @@ export const updateStatus = async (req, res) => {
       return res.status(400).json({ message: `Status must be one of: ${STATUSES.join(', ')}` });
     }
 
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    const ticket = await findLive(id);
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
     if (ticket.status === 'CLOSED') {
       return res.status(403).json({ message: CLOSED_MESSAGE });
@@ -250,7 +252,7 @@ export const assignTicket = async (req, res) => {
       return res.status(400).json({ message: 'A valid assignedToId is required. Assignments cannot be removed.' });
     }
 
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    const ticket = await findLive(id);
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
     if (ticket.status === 'CLOSED') return res.status(403).json({ message: CLOSED_MESSAGE });
     if (ticket.assignedToId !== null) return res.status(409).json({ message: LOCKED_MESSAGE });
@@ -267,7 +269,7 @@ export const assignTicket = async (req, res) => {
 
     // Atomic claim: if two people assign at the same moment, only the first succeeds
     const claimed = await prisma.ticket.updateMany({
-      where: { id, assignedToId: null, status: { not: 'CLOSED' } },
+      where: { id, assignedToId: null, deletedAt: null, status: { not: 'CLOSED' } },
       data: { assignedToId: targetId },
     });
     if (claimed.count === 0) {
@@ -284,12 +286,13 @@ export const assignTicket = async (req, res) => {
   }
 };
 
+// Moves a ticket to the trash. An admin can restore it or delete it forever.
 export const deleteTicket = async (req, res) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid ticket id.' });
 
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    const ticket = await findLive(id);
     if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
 
     if (req.user.role === 'AGENT') {
@@ -304,7 +307,10 @@ export const deleteTicket = async (req, res) => {
       }
     }
 
-    await prisma.ticket.delete({ where: { id } }); // its comments are deleted too (cascade)
+    await prisma.ticket.update({
+      where: { id },
+      data: { deletedAt: new Date(), deletedById: req.user.id },
+    });
     res.json({ message: 'Ticket deleted.' });
   } catch (err) {
     console.error(err);
