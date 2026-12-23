@@ -83,7 +83,10 @@ export async function notifyNewTicket(ticket) {
   if (process.env.NODE_ENV === 'test') return;
   try {
     const staff = await prisma.user.findMany({
-      where: { role: { in: ['AGENT', 'ADMIN'] }, id: { not: ticket.createdById } },
+      where: {
+  role: { in: ['AGENT', 'ADMIN'] },
+  id: { notIn: [ticket.createdById, ticket.assignedToId].filter(Boolean) },
+},
       select: { email: true },
     });
     if (staff.length === 0) return;

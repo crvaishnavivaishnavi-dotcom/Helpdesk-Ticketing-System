@@ -1,6 +1,7 @@
 import prisma from '../config/prisma.js';
 import { parseId, isText, canAccess } from '../utils/helpers.js';
 import { notifyNewTicket, notifyTicketAssigned } from '../services/mail.js';
+import { pickAutoAssignee } from '../services/autoAssign.js';
 
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
@@ -32,7 +33,7 @@ export const createTicket = async (req, res) => {
       return res.status(400).json({ message: 'Category does not exist.' });
     }
 
-    const ticket = await prisma.ticket.create({
+        const created = await prisma.ticket.create({
       data: {
         title: title.trim(),
         description: description.trim(),
@@ -43,7 +44,19 @@ export const createTicket = async (req, res) => {
       include: ticketInclude,
     });
 
-    notifyNewTicket(ticket); // runs in the background and never throws
+    // If auto-assignment is on, hand the ticket to the least busy agent
+    let ticket = created;
+    const agentId = await pickAutoAssignee(created.createdById);
+    if (agentId) {
+      ticket = await prisma.ticket.update({
+        where: { id: created.id },
+        data: { assignedToId: agentId },
+        include: ticketInclude,
+      });
+    }
+
+    notifyNewTicket(ticket);                    // other agents and admins
+    if (agentId) notifyTicketAssigned(ticket);  // the chosen agent
     res.status(201).json(ticket);
   } catch (err) {
     console.error(err);
@@ -116,6 +129,7 @@ export const getTicketById = async (req, res) => {
       where: { id },
       include: {
         ...ticketInclude,
+         rating: { select: { score: true, comment: true, createdAt: true } },
         comments: {
           include: { user: { select: { id: true, name: true, role: true } } },
           orderBy: { createdAt: 'asc' },

@@ -52,3 +52,15 @@ export const updateTicketSchema = z.object({
 });
 
 export const commentSchema = z.object({ content: text('Comment', 2000) });
+
+export const ratingSchema = z.object({
+  score: z
+    .number({
+      required_error: 'Choose a rating from 1 to 5.',
+      invalid_type_error: 'Choose a rating from 1 to 5.',
+    })
+    .int('Choose a rating from 1 to 5.')
+    .min(1, 'Choose a rating from 1 to 5.')
+    .max(5, 'Choose a rating from 1 to 5.'),
+  comment: z.string().trim().max(1000, 'Comment must be 1000 characters or fewer.').optional(),
+});

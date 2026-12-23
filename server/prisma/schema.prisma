@@ -39,6 +39,9 @@ model User {
   createdTickets  Ticket[]  @relation("TicketCreator")
   assignedTickets Ticket[]  @relation("TicketAssignee")
   comments        Comment[]
+
+    ratingsGiven    Rating[] @relation("RatingAuthor")
+  ratingsReceived Rating[] @relation("RatingAgent")
 }
 
 model Category {
@@ -48,6 +51,7 @@ model Category {
 }
 
 model Ticket {
+  
   id           Int       @id @default(autoincrement())
   title        String    @db.VarChar(200)
   description  String    @db.Text
@@ -66,6 +70,8 @@ model Ticket {
   category     Category  @relation(fields: [categoryId], references: [id])
 
   comments     Comment[]
+
+    rating       Rating?
 }
 
 model Comment {
@@ -78,4 +84,25 @@ model Comment {
 
   userId    Int
   user      User     @relation(fields: [userId], references: [id])
+}
+
+model Setting {
+  name  String @id
+  value String
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  score     Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  ticketId  Int      @unique
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  userId    Int
+  user      User     @relation("RatingAuthor", fields: [userId], references: [id])
+
+  agentId   Int?
+  agent     User?    @relation("RatingAgent", fields: [agentId], references: [id])
 }

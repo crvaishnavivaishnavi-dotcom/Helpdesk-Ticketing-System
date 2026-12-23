@@ -182,3 +182,71 @@
     border-right-color: var(--border);
   }
 }
+
+
+/* ---------- Buttons (additions) ---------- */
+a.btn { display: inline-block; text-align: center; text-decoration: none; }
+.btn-auto { width: auto; margin-top: 0; padding: 8px 16px; }
+.btn-secondary { background: #e5e7eb; color: #1f2937; }
+.btn-secondary:hover { background: #d1d5db; }
+.btn-danger { background: #dc2626; }
+.btn-danger:hover { background: #b91c1c; }
+
+/* ---------- Layout ---------- */
+.container.narrow { max-width: 760px; }
+.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.page-header h2 { margin: 0; }
+.back-link { display: inline-block; margin-bottom: 14px; color: #2563eb; text-decoration: none; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+.card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.07); margin-bottom: 18px; }
+.card.padded { padding: 22px; }
+.card h3 { margin-top: 0; }
+
+/* ---------- Filters ---------- */
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.filters input { flex: 1 1 220px; width: auto; }
+.filters select { width: auto; }
+
+/* ---------- Table ---------- */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #eef0f4; font-size: 0.92rem; }
+th { background: #f9fafb; font-size: 0.78rem; text-transform: uppercase; color: #6b7280; }
+tbody tr:hover { background: #f9fafb; }
+.title-link { color: #1d4ed8; text-decoration: none; font-weight: 600; }
+.title-link:hover { text-decoration: underline; }
+.empty { text-align: center; color: #6b7280; padding: 30px; }
+
+.pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 30px; }
+
+/* ---------- Pills ---------- */
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.status-OPEN { background: #dbeafe; color: #1e40af; }
+.status-IN_PROGRESS { background: #fef3c7; color: #92400e; }
+.status-RESOLVED { background: #d1fae5; color: #065f46; }
+.status-CLOSED { background: #e5e7eb; color: #374151; }
+.priority-LOW { background: #f3f4f6; color: #4b5563; }
+.priority-MEDIUM { background: #e0e7ff; color: #3730a3; }
+.priority-HIGH { background: #ffedd5; color: #9a3412; }
+.priority-URGENT { background: #fee2e2; color: #991b1b; }
+
+/* ---------- Detail page ---------- */
+.detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.detail-top h2 { margin: 0 0 12px; }
+.pills { display: flex; gap: 6px; }
+.description { white-space: pre-wrap; line-height: 1.6; }
+.meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #eef0f4; font-size: 0.9rem; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 12px; }
+.inline-field label { margin: 0 0 4px; }
+.inline-field select { width: auto; min-width: 170px; }
+
+.comment { background: #f9fafb; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+.comment-head { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+.comment p { margin: 8px 0 0; white-space: pre-wrap; }
+.badge-dark { background: #475569; color: #fff; }
+
+@media (max-width: 640px) {
+  .row, .meta { grid-template-columns: 1fr; }
+}

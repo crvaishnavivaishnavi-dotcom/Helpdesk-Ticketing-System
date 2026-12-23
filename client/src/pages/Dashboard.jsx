@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import AutoAssignToggle from '../components/AutoAssignToggle';
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import api from '../api/axios';
+
+import SatisfactionPanel from '../components/SatisfactionPanel';
 
 const STATUS_COLORS = {
   OPEN: '#0e7c86', IN_PROGRESS: '#e0a02b', RESOLVED: '#2e9e6b', CLOSED: '#9aa8b1',
@@ -69,7 +72,11 @@ export default function Dashboard() {
   const workload = pretty(stats.workload);
 
   return (
+    
     <div className="container">
+
+      <h2>Dashboard</h2>
+<AutoAssignToggle />
       <h2>Dashboard</h2>
 
       <div className="stats-grid">
@@ -108,6 +115,8 @@ export default function Dashboard() {
           </ChartCard>
         </div>
       )}
+      <SatisfactionPanel />
     </div>
+    
   );
 }

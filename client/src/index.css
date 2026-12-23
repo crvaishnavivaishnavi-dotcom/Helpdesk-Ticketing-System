@@ -441,3 +441,58 @@ tbody tr td:first-child {
 }
 tbody tr.group-row td { padding: 10px 14px 10px 20px; background: #f6f9fa; box-shadow: none; }
 tbody tr.group-row:hover { background: #f6f9fa; }
+
+
+/* ---------- Settings toggle ---------- */
+.setting-card { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.setting-card h3 { margin: 0 0 4px; }
+.setting-card p { margin: 0; max-width: 60ch; }
+.toggle {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #8397a1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.toggle span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.toggle.on { background: var(--brand); }
+.toggle.on span { transform: translateX(20px); }
+.toggle:disabled { opacity: 0.6; cursor: not-allowed; }
+
+
+/* ---------- Ratings ---------- */
+.stars { display: flex; align-items: center; gap: 4px; margin: 10px 0; }
+.star { background: none; border: 0; padding: 0 2px; font-size: 1.8rem; line-height: 1; color: #b9c6cd; }
+span.star { font-size: 1.3rem; padding: 0; }
+.star.on { color: #c27a0a; }
+button.star { cursor: pointer; }
+button.star:hover { transform: scale(1.1); }
+.stars.input .muted { margin-left: 8px; }
+.rating-form textarea { margin-top: 8px; }
+
+.csat { display: grid; grid-template-columns: 200px 1fr; gap: 32px; align-items: start; }
+.csat-value { font-family: var(--font-head); font-size: 2.6rem; font-weight: 700; line-height: 1; color: var(--ink); }
+.csat-score p { margin: 0; }
+.agent-row { display: grid; grid-template-columns: 140px 1fr 80px; align-items: center; gap: 12px; margin-top: 12px; }
+.agent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bar-track { height: 10px; background: #e8edf0; border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--brand); border-radius: 999px; }
+.agent-score { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 700px) {
+  .csat { grid-template-columns: 1fr; }
+  .agent-row { grid-template-columns: 100px 1fr 70px; }
+}

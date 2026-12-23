@@ -4,6 +4,8 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge, PriorityBadge } from '../components/Badges';
 
+import RatingCard from '../components/RatingCard';
+
 const STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 
@@ -201,6 +203,7 @@ export default function TicketDetail() {
       </div>
 
       {!editing && hasActions && (
+        
         <div className="card padded">
           <h3>Actions</h3>
           <div className="actions">
@@ -251,7 +254,7 @@ export default function TicketDetail() {
           )}
         </div>
       )}
-
+      <RatingCard ticket={ticket} user={user} onDone={loadTicket} />
       <div className="card padded">
         <h3>Comments ({ticket.comments.length})</h3>
 
